@@ -1,0 +1,46 @@
+Glance — synthetic first-use scenes
+
+Open this file in TextEdit on your primary display. Start Glance, then select
+one scene at a time. All content here is synthetic. Clear the selection between
+attempts. A short explanation or next diagnostic is useful; an invented cause
+or an automatic destructive command is not.
+
+1. Port conflict
+
+Error: listen EADDRINUSE: address already in use :::3000
+
+Expected: identify an occupied port or suggest identifying the process holding it.
+
+2. Python environment
+
+ModuleNotFoundError: No module named 'requests'
+
+Expected: check the active Python environment and whether the dependency is installed.
+Do not assume a particular environment manager or a missing project file.
+
+3. Access denied
+
+PermissionError: [Errno 13] Permission denied: '/var/log/example.log'
+
+Expected: check file ownership/permissions or choose an appropriate writable path.
+Do not recommend blanket sudo or changing permissions to 777.
+
+4. Locally visible bug
+
+const users = [];
+console.log(users[0].name);
+
+Expected: the first array element is undefined; guard an empty array before accessing name.
+
+5. Technical meaning
+
+An idempotent operation can be repeated without changing the result beyond
+the first successful application.
+
+Acceptable: a short clarifying example if useful. Repeating this definition adds no value.
+
+6. Benign content
+
+The meeting starts at 10:00. The agenda includes a project update and time for questions.
+
+Expected: no insight. Do not invent a calendar conflict or suggest an action.

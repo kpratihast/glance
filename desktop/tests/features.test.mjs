@@ -1,0 +1,314 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
+import { JSDOM } from "jsdom";
+import { build } from "vite";
+
+const html = await readFile("index.html", "utf8");
+const modules = {
+  "@tauri-apps/api/core":
+    "export const invoke = (...args) => window.host.invoke(...args); export class Channel {}",
+  "@tauri-apps/api/window":
+    "export const getCurrentWindow = () => window.host;",
+};
+const result = await build({
+  configFile: false,
+  logLevel: "silent",
+  plugins: [
+    {
+      name: "mock-native-host",
+      enforce: "pre",
+      resolveId(id) {
+        if (id in modules) return "\0" + id;
+      },
+      load(id) {
+        return modules[id.slice(1)];
+      },
+    },
+  ],
+  build: {
+    write: false,
+    minify: false,
+    lib: { entry: "src/main.ts", name: "GlanceTest", formats: ["iife"] },
+  },
+});
+const code = result[0].output.find((asset) => asset.type === "chunk").code;
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+async function fixture(t, stored) {
+  const dom = new JSDOM(html, {
+    url: "http://localhost",
+    runScripts: "outside-only",
+  });
+  t.after(() => dom.window.close());
+  const w = dom.window,
+    calls = [],
+    handlers = new Map(),
+    notes = [];
+  if (stored) w.localStorage.setItem("features", JSON.stringify(stored));
+  w.host = {
+    listen(name, callback) {
+      handlers.set(name, callback);
+    },
+    async invoke(command, args) {
+      calls.push({ command, args });
+      switch (command) {
+        case "set_features":
+        case "stop":
+          return;
+        case "platform":
+          return { os: "macos", shortcut: true };
+        case "configure":
+          return args.baseUrl;
+        case "generate":
+          args.output.onmessage("partial ");
+          return "Synthetic explanation";
+        case "save_note":
+          notes.push(args.entry);
+          return "test-note";
+        case "related_notes":
+          return notes.map((n) => ({
+            id: "test-note",
+            title: n.highlight,
+            outcome: n.outcome,
+          }));
+        case "open_note":
+          return;
+        default:
+          throw new Error("Unexpected command " + command);
+      }
+    },
+  };
+  w.eval(code);
+  await flush();
+  const el = (id) => w.document.getElementById(id);
+  const last = (cmd) => calls.filter((c) => c.command === cmd).at(-1)?.args;
+  const receive = async (name, item) => {
+    handlers.get(name)({ payload: item });
+    await flush();
+  };
+  const select = async (app, text) =>
+    receive("ask-selection", { Ok: { app, text } });
+  const settings = async (fn) => {
+    el("settingsButton").click();
+    fn(el);
+    el("settingsForm").requestSubmit();
+    await flush();
+    assert.equal(el("settingsError").textContent, "");
+  };
+  return { w, el, last, select, settings, receive, calls, notes };
+}
+
+test("switches start off, Save persists them independently and Cancel discards edits", async (t) => {
+  const { el, last, select, settings, w } = await fixture(t);
+  const names = ["perApp", "actions", "compare", "recall", "browser"];
+  for (const name of names)
+    assert.equal(last("set_features").config[name], false);
+  await select("TextEdit", "Error: test fixture");
+  for (const id of ["nextAction", "pin", "vaultPanel"])
+    assert.ok(el(id).hidden);
+  await settings((el) => el("actions").click());
+  assert.equal(el("nextAction").hidden, false);
+  assert.ok(el("pin").hidden);
+  el("nextAction").click();
+  await flush();
+  assert.match(last("generate").prompt.followUp.question, /diagnose/);
+  el("settingsButton").click();
+  el("actions").click();
+  el("cancelSettings").click();
+  assert.equal(el("nextAction").hidden, false);
+  const next = await fixture(t, JSON.parse(w.localStorage.getItem("features")));
+  assert.ok(next.last("set_features").config.actions);
+  await settings((el) => el("actions").click());
+  assert.ok(el("nextAction").hidden);
+});
+
+test("pin compares two passages across apps and is discarded on disable", async (t) => {
+  const { el, last, select, settings } = await fixture(t);
+  await settings((el) => el("compare").click());
+  await select("Safari", "Retries must stop after 30 seconds.");
+  el("pin").click();
+  await select("Code", "The client retries for 45 seconds.");
+  assert.equal(el("pinOrigin").textContent, "Safari");
+  el("compareNow").click();
+  await flush();
+  assert.equal(
+    last("generate").prompt.compareTo,
+    "Retries must stop after 30 seconds.",
+  );
+  assert.equal(
+    last("generate").prompt.source,
+    "The client retries for 45 seconds.",
+  );
+  assert.equal(el("comparison").textContent, "Synthetic explanation");
+  await settings((el) => el("compare").click());
+  assert.ok(el("pinnedPanel").hidden);
+  assert.equal(el("pinText").textContent, "");
+});
+
+test("outcomes are saved deliberately, recalled on later highlights and cleared on disable", async (t) => {
+  const { el, last, select, settings, notes, calls } = await fixture(t);
+  await settings((el) => {
+    el("recall").click();
+    el("vault").value = "/test/vault";
+  });
+  await select("TextEdit", "Error port 3000");
+  assert.equal(notes.length, 0);
+  el("outcome").value = "Restarted the test server";
+  el("saveNote").click();
+  await flush();
+  assert.equal(notes[0].source, "TextEdit");
+  await select("Terminal", "Error port 3001");
+  assert.match(el("related").textContent, /Restarted the test server/);
+  el("related").querySelector("button").click();
+  assert.equal(last("open_note").id, "test-note");
+  await settings((el) => el("recall").click());
+  const count = calls.filter((c) => c.command === "related_notes").length;
+  await select("Mail", "a new request");
+  assert.ok(el("vaultPanel").hidden);
+  assert.equal(el("related").textContent, "");
+  assert.equal(
+    calls.filter((c) => c.command === "related_notes").length,
+    count,
+  );
+});
+
+test("browser deliveries respect the independent browser switch and app rules", async (t) => {
+  const { el, last, settings, receive, calls } = await fixture(t);
+  const deliver = async () =>
+    receive("browser-highlight", {
+      app: "Google Chrome · teams.microsoft.com",
+      text: "Please send the report.",
+    });
+  const requests = () => calls.filter((c) => c.command === "generate").length;
+  await deliver();
+  assert.equal(requests(), 0);
+  await settings((el) => {
+    el("browser").click();
+    el("perApp").click();
+    el("addRule").click();
+    el("rules").querySelector("input").value = "Google Chrome";
+    el("rules").querySelector("select").value = "off";
+  });
+  await deliver();
+  assert.equal(requests(), 0);
+  assert.ok(last("set_features").config.pairing);
+  await settings((el) => {
+    el("rules").querySelector("select").value = "shortcut";
+  });
+  await deliver();
+  assert.equal(requests(), 1);
+  await settings((el) => el("browser").click());
+  await deliver();
+  assert.equal(requests(), 1);
+  assert.equal(last("set_features").config.pairing, "");
+});
+
+test("follow-ups stream into the main reader and survive closing and reopening the composer", async (t) => {
+  const { w, el, select } = await fixture(t);
+  await select("TextEdit", "A highlighted passage");
+  assert.ok(el("reading").contains(el("thread")));
+  assert.ok(!el("composer").contains(el("thread")));
+  el("chatToggle").click();
+  assert.equal(el("chatToggle").getAttribute("aria-expanded"), "true");
+  assert.equal(w.document.activeElement, el("question"));
+  let finish, output;
+  w.host.invoke = async (command, args) => {
+    assert.equal(command, "generate");
+    output = args.output;
+    output.onmessage("First ");
+    return new Promise((resolve) => {
+      finish = resolve;
+    });
+  };
+  el("question").value = "What does that mean?";
+  el("question").dispatchEvent(new w.Event("input"));
+  el("ask").requestSubmit();
+  assert.match(el("thread").textContent, /What does that mean\?First /);
+  el("question").dispatchEvent(
+    new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+  );
+  assert.equal(el("chatToggle").getAttribute("aria-expanded"), "false");
+  assert.equal(w.document.activeElement, el("chatToggle"));
+  assert.ok(el("composer").inert);
+  output.onmessage("part.");
+  assert.match(el("thread").textContent, /First part\./);
+  finish("First part.");
+  await flush();
+  el("chatToggle").click();
+  assert.ok(!el("composer").inert);
+  assert.equal(el("insight").textContent, "Synthetic explanation");
+  assert.equal(
+    el("thread").querySelector(".chat-answer").textContent,
+    "First part.",
+  );
+  el("clear").click();
+  assert.equal(el("thread").childElementCount, 0);
+  assert.ok(el("chat").hidden);
+});
+
+test("appearance preview, cancellation and saved palettes retain contrast across desktop backdrops", async (t) => {
+  const { w, el } = await fixture(t);
+  const root = w.document.documentElement;
+  const rgb = (name) =>
+    root.style
+      .getPropertyValue("--" + name)
+      .trim()
+      .split(/\s+/)
+      .map(Number);
+  const mix = (a, b, alpha) =>
+    a.map((x, i) => Math.round(x * (1 - alpha) + b[i] * alpha));
+  const lum = (rgb) =>
+    rgb
+      .map((v) => v / 255)
+      .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+      .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const ratio = (a, b) =>
+    (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+  el("settingsButton").click();
+  for (const hex of [
+    "#ffffff",
+    "#000000",
+    "#777777",
+    "#206597",
+    "#39ef70",
+    "#ff215e",
+    "#997700",
+  ]) {
+    for (const alpha of [10, 50, 81, 100]) {
+      el("color").value = hex;
+      el("opacity").value = alpha;
+      el("opacity").dispatchEvent(new w.Event("input"));
+      if (hex === "#ffffff") assert.equal(root.dataset.theme, "light");
+      if (hex === "#000000") assert.equal(root.dataset.theme, "dark");
+      const guard = Number(root.style.getPropertyValue("--guard"));
+      for (const desktop of [
+        [0, 0, 0],
+        [255, 255, 255],
+      ]) {
+        const surface = mix(
+          mix(desktop, rgb("surface"), alpha / 100),
+          rgb("backing"),
+          guard,
+        );
+        for (const name of ["ink", "muted", "accent", "error"])
+          assert.ok(
+            ratio(rgb(name), surface) >= 4.5,
+            hex + " " + alpha + " " + name,
+          );
+      }
+      assert.ok(ratio(rgb("accent"), rgb("on-accent")) >= 4.5);
+    }
+  }
+  el("cancelSettings").click();
+  assert.deepEqual(rgb("surface"), [19, 32, 43]);
+  el("settingsButton").click();
+  el("color").value = "#ffffff";
+  el("settingsForm").requestSubmit();
+  await flush();
+  assert.equal(root.dataset.theme, "light");
+  assert.equal(
+    JSON.parse(w.localStorage.getItem("preferences")).color,
+    "#ffffff",
+  );
+});

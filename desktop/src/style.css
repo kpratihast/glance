@@ -1,0 +1,670 @@
+:root {
+  font:
+    14px/1.5 "Inter",
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+  color-scheme: dark;
+  --surface: 19 32 43;
+  --alpha: 0.94;
+  --ink: 239 246 248;
+  --muted: 167 189 199;
+  --accent: 116 234 211;
+  --on-accent: 0 0 0;
+  --error: 255 178 164;
+  --backing: 0 0 0;
+  --guard: 0;
+  --line: rgb(var(--ink) / 0.21);
+  --wash: rgb(var(--backing) / 0.12);
+  --legible: rgb(var(--backing) / var(--guard));
+  color: rgb(var(--ink));
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: transparent;
+}
+[hidden] {
+  display: none !important;
+}
+main {
+  position: relative;
+  isolation: isolate;
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: rgb(var(--surface) / var(--alpha));
+  border: 1px solid rgb(var(--accent) / 0.52);
+  border-radius: 17px;
+  box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.07);
+}
+main::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 18px;
+  width: 32%;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(var(--accent)),
+    transparent
+  );
+}
+header,
+.toolbar,
+footer,
+#settingsForm,
+#result,
+#hint {
+  background-color: var(--legible);
+}
+header {
+  display: flex;
+  align-items: center;
+  padding: 8px 12px 8px 16px;
+  gap: 9px;
+  border-bottom: 1px solid var(--line);
+  user-select: none;
+  cursor: move;
+}
+header strong {
+  font-size: 17px;
+  font-weight: 670;
+  letter-spacing: -0.045em;
+}
+header strong,
+.logo,
+#viewName {
+  pointer-events: none;
+}
+.logo {
+  width: 22px;
+  height: 18px;
+  position: relative;
+}
+.logo::before,
+.logo::after {
+  content: "";
+  position: absolute;
+  inset: 1px 3px;
+  border: 1.6px solid rgb(var(--accent));
+  border-radius: 65% 23%;
+  transform: rotate(38deg);
+}
+.logo::after {
+  inset: 6px 8px;
+  border: 0;
+  background: rgb(var(--accent));
+  border-radius: 50%;
+}
+#viewName {
+  border-left: 1px solid var(--line);
+  padding-left: 9px;
+  font-size: 12px;
+  color: rgb(var(--muted));
+}
+.handle {
+  flex: 1;
+  align-self: stretch;
+}
+button,
+input,
+select {
+  font: inherit;
+}
+button,
+select,
+input:not([type="checkbox"], [type="range"], [type="color"]) {
+  color: rgb(var(--ink));
+  border: 1px solid var(--line);
+  background: var(--wash);
+  border-radius: 8px;
+}
+button {
+  padding: 5px 10px;
+  cursor: pointer;
+  transition:
+    border-color 0.14s,
+    box-shadow 0.14s;
+}
+button:hover:not(:disabled),
+select:hover {
+  border-color: rgb(var(--accent) / 0.68);
+}
+button:active:not(:disabled) {
+  box-shadow: inset 0 0 0 1px rgb(var(--accent) / 0.26);
+}
+:focus-visible {
+  outline: 2px solid rgb(var(--accent));
+  outline-offset: 2px;
+}
+button:disabled {
+  cursor: default;
+  color: rgb(var(--muted));
+  border-style: dashed;
+}
+.icon-button {
+  width: 29px;
+  height: 29px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border-color: transparent;
+}
+.icon-button[aria-expanded="true"] {
+  color: rgb(var(--accent));
+  border-color: var(--line);
+  background: var(--wash);
+}
+.sliders,
+.cross {
+  position: relative;
+  width: 15px;
+  height: 14px;
+  display: block;
+}
+.sliders {
+  background:
+    linear-gradient(currentColor, currentColor) center 3px/100% 1px no-repeat,
+    linear-gradient(currentColor, currentColor) center 10px/100% 1px no-repeat;
+}
+.sliders::before,
+.sliders::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  left: 3px;
+  width: 3px;
+  height: 5px;
+  background: currentColor;
+  border-radius: 2px;
+}
+.sliders::after {
+  top: 8px;
+  left: 10px;
+}
+.cross::before,
+.cross::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 1px;
+  width: 13px;
+  height: 1.4px;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+.cross::after {
+  transform: rotate(-45deg);
+}
+#card {
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.toolbar,
+.row,
+.detail-control,
+.levels {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.toolbar,
+.row {
+  justify-content: space-between;
+}
+.toolbar {
+  margin: 9px 12px 4px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  align-items: baseline;
+  font-size: 12px;
+}
+#status {
+  color: rgb(var(--muted));
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#status::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  margin: 0 7px 1px 0;
+  background: currentColor;
+}
+#card:has(#observe:checked) #status,
+#card.generating #status {
+  color: rgb(var(--accent));
+}
+.generating #status::before {
+  animation: signal 1.4s ease-out infinite;
+}
+@keyframes signal {
+  from {
+    box-shadow: 0 0 0 0 rgb(var(--accent) / 0.55);
+  }
+  to {
+    box-shadow: 0 0 0 5px rgb(var(--accent) / 0);
+  }
+}
+#observeLabel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+  font-size: 11.5px;
+}
+input[type="checkbox"] {
+  appearance: none;
+  flex-shrink: 0;
+  display: inline-block;
+  position: relative;
+  width: 27px;
+  height: 16px;
+  margin: 0;
+  border-radius: 20px;
+  border: 1px solid rgb(var(--muted));
+  background: var(--wash);
+  vertical-align: middle;
+  cursor: pointer;
+}
+input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+  background: rgb(var(--muted));
+  transition: transform 0.16s;
+}
+input[type="checkbox"]:checked {
+  background: rgb(var(--accent));
+  border-color: rgb(var(--accent));
+}
+input[type="checkbox"]:checked::after {
+  background: rgb(var(--on-accent));
+  transform: translateX(11px);
+}
+.scroll,
+.settings-fields {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: rgb(var(--muted) / 0.55) transparent;
+  scrollbar-width: thin;
+}
+.scroll {
+  padding: 4px 12px 12px;
+}
+.scroll:focus-visible {
+  outline-offset: -3px;
+}
+#hint {
+  margin: 8px 0;
+  padding: 14px 16px;
+  border-left: 2px solid rgb(var(--accent));
+  border-radius: 0 8px 8px 0;
+  color: rgb(var(--muted));
+  font-size: 13px;
+}
+#result {
+  border: 1px solid rgb(var(--ink) / 0.14);
+  border-radius: 11px;
+  padding: 12px 14px 14px;
+  overflow-wrap: anywhere;
+  line-height: 1.56;
+}
+.control-label,
+h1 {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 10px;
+  font-weight: 650;
+}
+blockquote {
+  margin: 5px 0 12px;
+  padding-left: 9px;
+  border-left: 2px solid rgb(var(--accent) / 0.65);
+  color: rgb(var(--muted));
+  font-size: 12px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+#result:has(#pinnedPanel:not([hidden])) #excerpt {
+  display: block;
+  white-space: pre-wrap;
+}
+#insight,
+#thread p,
+#comparison,
+#pinText {
+  white-space: pre-wrap;
+}
+#thread:not(:empty) {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 3px;
+}
+#thread p {
+  margin: 10px 0 0;
+  overflow-wrap: anywhere;
+}
+#thread .chat-question {
+  width: fit-content;
+  max-width: 94%;
+  margin: 12px 0 0 auto;
+  background: var(--wash);
+  border: 1px solid rgb(var(--accent) / 0.38);
+  border-radius: 11px 11px 3px 11px;
+  padding: 6px 10px;
+  font-weight: 560;
+  color: rgb(var(--accent));
+}
+#thread .chat-answer {
+  border-left: 2px solid rgb(var(--accent) / 0.65);
+  padding-left: 10px;
+  margin-bottom: 4px;
+}
+.feature-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 12px;
+}
+.feature-buttons:not(:has(button:not([hidden]))) {
+  display: none;
+}
+.feature-buttons button,
+#related button,
+#unpin {
+  font-size: 12px;
+}
+#pinnedPanel,
+#vaultPanel,
+.options {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-left: 2px solid rgb(var(--accent) / 0.5);
+  background: var(--wash);
+  border-radius: 0 7px 7px 0;
+}
+#related button {
+  display: block;
+  text-align: left;
+  margin: 5px 0;
+}
+#related p,
+#pinText,
+.options small,
+#vaultStatus,
+small {
+  font-size: 12px;
+  color: rgb(var(--muted));
+}
+#related p,
+#pinText,
+#comparison {
+  margin: 6px 0;
+}
+summary {
+  width: fit-content;
+  cursor: pointer;
+  color: rgb(var(--accent));
+}
+footer {
+  flex: none;
+  padding: 9px 15px 11px;
+  border-top: 1px solid var(--line);
+}
+.control-label {
+  color: rgb(var(--muted));
+  letter-spacing: 0.065em;
+}
+.levels {
+  gap: 1px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--wash);
+}
+.levels button {
+  font-size: 11.5px;
+  line-height: 1.4;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+}
+.levels [aria-pressed="true"],
+button.accent:not(:disabled) {
+  color: rgb(var(--on-accent));
+  background: rgb(var(--accent));
+  border-color: transparent;
+  font-weight: 650;
+}
+#clear,
+#stop {
+  font-size: 12px;
+}
+#chat {
+  margin-top: 6px;
+}
+#chatToggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 2px 2px;
+  border: 0;
+  background: transparent;
+  color: rgb(var(--accent));
+  font-size: 12.5px;
+  font-weight: 590;
+  text-align: left;
+}
+.chat-icon {
+  width: 13px;
+  height: 10px;
+  border: 1.3px solid currentColor;
+  border-radius: 3px 3px 3px 0;
+  position: relative;
+}
+.chat-icon::after {
+  content: "";
+  position: absolute;
+  bottom: -3px;
+  left: -1px;
+  width: 4px;
+  border-bottom: 1px solid currentColor;
+  transform: rotate(-38deg);
+}
+.chevron {
+  margin-left: auto;
+  margin-right: 3px;
+  width: 7px;
+  height: 7px;
+  border-bottom: 1.5px solid currentColor;
+  border-right: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 0.22s ease;
+}
+#chatToggle[aria-expanded="true"] .chevron {
+  transform: rotate(225deg);
+}
+#composer {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    grid-template-rows 0.23s cubic-bezier(0.2, 0.72, 0.22, 1),
+    opacity 0.18s,
+    transform 0.23s;
+}
+#chatToggle[aria-expanded="true"] + #composer {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: none;
+}
+.composer-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+#ask {
+  padding: 8px 2px 3px;
+}
+#ask input {
+  min-width: 0;
+  flex: 1;
+}
+input:not([type="checkbox"], [type="range"], [type="color"]),
+select {
+  padding: 7px 9px;
+  max-width: 100%;
+  width: 100%;
+}
+input::placeholder {
+  color: rgb(var(--muted));
+  opacity: 1;
+}
+select {
+  width: auto;
+}
+select option {
+  background: rgb(var(--surface));
+  color: rgb(var(--ink));
+}
+#settings {
+  flex: 1;
+  min-height: 0;
+}
+#settingsForm {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.settings-fields {
+  padding: 0 20px 12px;
+}
+.settings-actions {
+  background: transparent;
+}
+#settingsError:empty {
+  display: none;
+}
+h1 {
+  font-size: 11px;
+  color: rgb(var(--accent));
+  margin: 18px 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+h1::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+#settings label {
+  display: block;
+  margin: 9px 0;
+  color: rgb(var(--ink));
+}
+#settings label:has(> input[type="checkbox"]) {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  cursor: pointer;
+  padding: 4px 0;
+}
+#settings label input:not([type="checkbox"]) {
+  display: block;
+  margin-top: 4px;
+}
+#settings label.palette-control {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+input[type="color"] {
+  width: 45px;
+  height: 26px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--wash);
+  cursor: pointer;
+}
+input[type="range"] {
+  width: 100%;
+  accent-color: rgb(var(--accent));
+}
+#opacityValue {
+  float: right;
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--muted));
+}
+#settingsError {
+  color: rgb(var(--error));
+}
+.options small {
+  display: block;
+  margin: 6px 0;
+}
+.rule {
+  margin-bottom: 7px;
+}
+.rule input {
+  min-width: 0;
+}
+#saveDetails input {
+  margin: 5px 0;
+}
+.resize {
+  position: absolute;
+  z-index: 2;
+  bottom: 0;
+  right: 1px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: rgb(var(--accent));
+  font-size: 11px;
+  cursor: nwse-resize;
+}
+@media (max-width: 375px) {
+  .detail-control {
+    gap: 5px;
+  }
+  .levels button {
+    padding-inline: 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

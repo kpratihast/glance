@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Glance Desktop</title>
+  </head>
+  <body>
+    <main>
+      <header data-tauri-drag-region>
+        <span class="logo" aria-hidden="true"></span>
+        <strong>Glance</strong><span id="viewName" hidden>Settings</span>
+        <span class="handle" data-tauri-drag-region></span>
+        <button
+          id="settingsButton"
+          class="icon-button"
+          aria-label="Provider and appearance settings"
+          title="Settings"
+          aria-expanded="false"
+          aria-controls="settings"
+        >
+          <span class="sliders" aria-hidden="true"></span>
+        </button>
+        <button
+          id="hide"
+          class="icon-button"
+          aria-label="Hide Glance"
+          title="Hide"
+        >
+          <span class="cross" aria-hidden="true"></span>
+        </button>
+      </header>
+      <section id="card">
+        <div class="toolbar">
+          <span id="status" role="status">Paused</span
+          ><label id="observeLabel"
+            ><input type="checkbox" id="observe" />Live highlights</label
+          >
+        </div>
+        <div
+          class="scroll"
+          id="reading"
+          role="region"
+          aria-label="Highlight and conversation"
+          tabindex="0"
+        >
+          <p id="hint">
+            Turn on Live highlights, then select text in another app.
+          </p>
+          <article id="result" hidden>
+            <blockquote id="excerpt" aria-label="Selected text"></blockquote>
+            <div id="insight"></div>
+            <div class="feature-buttons">
+              <button id="nextAction" hidden></button>
+              <button id="pin" hidden>Pin highlight</button>
+              <button id="compareNow" hidden>Compare highlights</button>
+            </div>
+            <section id="pinnedPanel" hidden>
+              <div class="row">
+                <strong>Pinned highlight</strong
+                ><button id="unpin">Unpin</button>
+              </div>
+              <small id="pinOrigin"></small>
+              <p id="pinText"></p>
+              <p id="comparison" aria-label="Comparison"></p>
+            </section>
+            <section id="vaultPanel" hidden>
+              <div id="related"></div>
+              <details id="saveDetails">
+                <summary>Save to Obsidian</summary>
+                <label
+                  >What worked?
+                  <input
+                    id="outcome"
+                    maxlength="2000"
+                    placeholder="Optional outcome"
+                /></label>
+                <button id="saveNote" type="button">Save note</button>
+              </details>
+              <small id="vaultStatus" role="status"></small>
+            </section>
+            <div
+              id="thread"
+              role="log"
+              aria-label="Follow-up conversation"
+              aria-live="off"
+            ></div>
+          </article>
+        </div>
+        <footer>
+          <div class="row">
+            <div class="detail-control">
+              <span class="control-label">Detail</span>
+              <div class="levels" role="group" aria-label="Response detail">
+                <button data-detail="direct">Direct</button
+                ><button data-detail="medium">Medium</button
+                ><button data-detail="high">High</button>
+              </div>
+            </div>
+            <button id="clear" hidden>Clear</button>
+            <button id="stop" hidden>Stop</button>
+          </div>
+          <section id="chat" hidden>
+            <button
+              id="chatToggle"
+              type="button"
+              aria-controls="composer"
+              aria-expanded="false"
+            >
+              <span class="chat-icon" aria-hidden="true"></span>Ask a
+              follow-up<span class="chevron" aria-hidden="true"></span>
+            </button>
+            <div id="composer" inert>
+              <div class="composer-inner">
+                <form id="ask" class="row">
+                  <input
+                    id="question"
+                    aria-label="Follow-up question"
+                    maxlength="2000"
+                    placeholder="Ask about this highlight…"
+                    autocomplete="off"
+                  />
+                  <button id="send" class="accent" type="submit" disabled>
+                    Send
+                  </button>
+                </form>
+              </div>
+            </div>
+          </section>
+        </footer>
+      </section>
+      <section id="settings" hidden>
+        <form id="settingsForm">
+          <div class="settings-fields">
+            <h1>Card appearance</h1>
+            <label class="palette-control"
+              >Background color<input type="color" id="color" /></label
+            ><label
+              >Opacity <output for="opacity" id="opacityValue">94%</output
+              ><input type="range" min="10" max="100" id="opacity"
+            /></label>
+            <h1>Productivity</h1>
+            <label
+              ><input type="checkbox" id="perApp" /> App-specific
+              highlights</label
+            >
+            <div id="perAppOptions" class="options" hidden>
+              <label
+                >Unlisted apps
+                <select id="defaultMode">
+                  <option value="automatic">Automatic</option>
+                  <option value="shortcut">Shortcut only</option>
+                  <option value="off">Off</option>
+                </select></label
+              >
+              <div id="rules"></div>
+              <datalist id="appNames"></datalist
+              ><button type="button" id="addRule">Add app rule</button>
+            </div>
+            <label
+              ><input type="checkbox" id="actions" /> Suggested next
+              action</label
+            >
+            <label
+              ><input type="checkbox" id="compare" /> Pin and compare
+              highlights</label
+            >
+            <label><input type="checkbox" id="recall" /> Obsidian recall</label>
+            <div id="recallOptions" class="options" hidden>
+              <label
+                >Existing vault folder<input
+                  id="vault"
+                  placeholder="Absolute path to your vault"
+                  spellcheck="false"
+              /></label>
+              <small
+                >Save highlights and outcomes in the vault’s Glance folder.
+                Related saved notes appear on the card.</small
+              >
+            </div>
+            <label
+              ><input type="checkbox" id="browser" /> Browser highlights</label
+            >
+            <div id="browserOptions" class="options" hidden>
+              <button type="button" id="extensionFolder">
+                Show extension folder
+              </button>
+              <small
+                >Load this folder as an unpacked extension in Chrome or Edge.
+                Enter the code in the extension, then save these
+                settings.</small
+              >
+              <label
+                >Pairing code<input id="pairing" readonly spellcheck="false"
+              /></label>
+            </div>
+            <h1>Provider</h1>
+            <label
+              >API base URL<input
+                id="baseUrl"
+                type="url"
+                required
+                spellcheck="false"
+            /></label>
+            <label
+              >Model ID<input id="model" required spellcheck="false"
+            /></label>
+            <label
+              >API key<input
+                id="key"
+                type="password"
+                autocomplete="new-password"
+                placeholder="Optional for local servers"
+            /></label>
+            <label class="check"
+              ><input id="removeKey" type="checkbox" />Remove saved key for this
+              URL</label
+            >
+            <small
+              >The provider receives the highlight and any follow-up
+              conversation. Keys are saved in your system credential
+              store.</small
+            >
+            <button id="access" type="button" hidden>
+              Enable macOS Accessibility…
+            </button>
+          </div>
+          <footer class="settings-actions">
+            <p id="settingsError" role="alert"></p>
+            <div class="row">
+              <button id="cancelSettings" type="button">Cancel</button
+              ><button id="saveSettings" class="accent" type="submit">
+                Save settings
+              </button>
+            </div>
+          </footer>
+        </form>
+      </section>
+      <button
+        class="resize"
+        id="resize"
+        title="Resize card"
+        aria-label="Resize card"
+      >
+        ◢
+      </button>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
