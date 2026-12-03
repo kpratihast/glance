@@ -2,6 +2,10 @@
 
 Glance explains highlighted text in a floating desktop card. Select a passage in another app to get a streaming explanation, then ask follow-up questions in the same card. Glance Desktop is built with Tauri 2, Rust, and TypeScript. It connects to an existing local model server or a hosted OpenAI-compatible provider.
 
+![Selecting “Start with a 5% canary rollout” opens an explanation in Glance. A follow-up asks which metrics to watch.](assets/glance-demo.gif)
+
+*The demo uses a sample release note and scripted replies in the Glance interface.*
+
 ## Features
 
 - **Live highlights.** Get an explanation when you select text in a supported app on macOS or Windows. Use the included Chrome or Edge extension for web pages.
@@ -11,24 +15,53 @@ Glance explains highlighted text in a floating desktop card. Select a passage in
 
 ## Install from source
 
-Install Git, Node.js 22.12 or later, Rust 1.93 or later, and the native build tools for your platform. The desktop build requires macOS 14 or later on Mac. [Tauri platform prerequisites](https://v2.tauri.app/start/prerequisites/)
+Install Git, Node.js 22.12 or later, and Rust 1.93 or later. Clone the repository, then run the commands for your platform from the `glance` directory.
 
 ```sh
 git clone https://github.com/kpratihast/glance.git
-cd glance/desktop
+cd glance
+```
+
+### Ubuntu 24.04 LTS
+
+Run these commands in a terminal in your desktop session. The packages provide the compiler, WebKitGTK, system tray, and D-Bus libraries used by Glance. [Tauri Linux prerequisites](https://v2.tauri.app/start/prerequisites/#linux)
+
+```bash
+sudo apt update
+sudo apt install build-essential pkg-config curl wget file libssl-dev \
+  libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev \
+  librsvg2-dev libdbus-1-dev
+cd desktop
 npm ci
 npm run tauri -- dev
 ```
 
-To build a macOS app for regular use, quit Glance and run these commands from the repository root after `npm ci`:
+On Ubuntu, enable **Browser highlights** in Settings, pair the Chrome or Edge extension, then select text on a web page and right-click **Explain with Glance**. [Browser pairing guide](desktop/README.md#browser-pairing)
+
+### Windows
+
+Install the Microsoft C++ Build Tools with the **Desktop development with C++** workload, the Rust MSVC toolchain, and the Microsoft Edge WebView2 Runtime. Run the following in PowerShell. [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/#windows)
+
+```powershell
+cd desktop
+npm.cmd ci
+npm.cmd run tauri -- dev
+```
+
+Turn on **Live highlights** and select text in an app that exposes its selection through Windows UI Automation.
+
+### macOS 14 or later
+
+Install the Xcode Command Line Tools. To build and launch the locally signed app, quit any running copy of Glance Desktop and run the following commands.
 
 ```sh
+npm --prefix desktop ci
 ./scripts/setup-local-signing.sh
 ./scripts/build-desktop-macos.sh
 open "build/Glance Desktop.app"
 ```
 
-The signing setup runs once per checkout. For Windows and Linux preview bundles, run `npm run tauri -- build` from `desktop` on the target OS. Bundles appear under `desktop/src-tauri/target/release/bundle/`. On Linux, highlights come through the browser extension. See the [desktop guide](desktop/README.md) for platform requirements and extension pairing.
+The signing setup runs once per checkout. See the [desktop guide](desktop/README.md#build-on-your-platform) for development mode on macOS and packaging on Windows or Linux.
 
 ## First use
 
