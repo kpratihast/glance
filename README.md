@@ -15,20 +15,20 @@ Glance explains highlighted text in a floating desktop card. Select a passage in
 
 ## Download Glance Desktop
 
-Open the latest successful [desktop build](https://github.com/kpratihast/glance/actions/workflows/desktop.yml), sign in to GitHub, and download the artifact for your machine. Extract the outer ZIP first. Each package includes the Chrome and Edge extension.
+Choose a [Glance Desktop 0.1.0 preview](https://github.com/kpratihast/glance/releases/tag/v0.1.0-preview.1) download for your machine. Each package includes the Chrome and Edge extension.
 
 | Platform | Package | Install |
 | --- | --- | --- |
-| Ubuntu 24.04, Intel or AMD | `glance-ubuntu-amd64.deb` | Use APT as shown below. |
-| Ubuntu 24.04, ARM64 | `glance-ubuntu-arm64.deb` | Use APT as shown below. |
-| Windows x64 | `glance-windows-x64-setup.exe` | Run the installer. It downloads WebView2 if needed. |
-| macOS 14+, Apple Silicon or Intel | `glance-macos-universal.zip` | Extract the app, move it to Applications, and open it. |
+| Ubuntu 24.04, Intel or AMD | [glance-ubuntu-amd64.deb](https://github.com/kpratihast/glance/releases/download/v0.1.0-preview.1/glance-ubuntu-amd64.deb) | Use APT as shown below. |
+| Ubuntu 24.04, ARM64 | [glance-ubuntu-arm64.deb](https://github.com/kpratihast/glance/releases/download/v0.1.0-preview.1/glance-ubuntu-arm64.deb) | Use APT as shown below. |
+| Windows x64 | [glance-windows-x64-setup.exe](https://github.com/kpratihast/glance/releases/download/v0.1.0-preview.1/glance-windows-x64-setup.exe) | Run the installer. It downloads WebView2 if needed. |
+| macOS 14+, Apple Silicon or Intel | [glance-macos-universal.zip](https://github.com/kpratihast/glance/releases/download/v0.1.0-preview.1/glance-macos-universal.zip) | Extract the app, move it to Applications, and open it. |
 
 These preview builds use an ad hoc signature on macOS and an unsigned installer on Windows. macOS Gatekeeper or Windows SmartScreen may flag the download.
 
 ### Ubuntu installation
 
-Run the following in the folder containing the extracted `.deb`. The command selects the package for your CPU. APT installs missing runtime libraries, including WebKitGTK 4.1, GTK 3, Ayatana AppIndicator, D-Bus, libxdo, XDG utilities, and CA certificates. The package recommends GNOME Keyring for saving API keys.
+Run the following in the folder containing the downloaded `.deb`. The command selects the package for your CPU. APT installs missing runtime libraries, including WebKitGTK 4.1, GTK 3, Ayatana AppIndicator, D-Bus, libxdo, XDG utilities, and CA certificates. The package recommends GNOME Keyring for saving API keys.
 
 ```bash
 sudo apt update
