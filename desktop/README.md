@@ -1,6 +1,6 @@
 # Glance Desktop
 
-The first Tauri 2 release preview shares a TypeScript card and a Rust Chat Completions client across desktop targets. On this Mac, open `build/Glance Desktop.app` from the project root. The preview uses its own app identity, provider settings and credentials.
+Glance Desktop uses a TypeScript card and a Rust Chat Completions client across desktop targets. See the [downloads and installation guide](../README.md#download-glance-desktop) for prebuilt packages and the [setup scripts](../README.md#build-from-source) for automatic dependency installation.
 
 ## First use
 
@@ -58,8 +58,8 @@ open "build/Glance Desktop.app"
 | Platform | Selection input | Verified here |
 | --- | --- | --- |
 | macOS | Accessibility, global shortcut, live highlights | Signed ARM64 release. Cross-app highlight capture with a real Accessibility grant is pending. |
-| Windows | UI Automation TextPattern, global shortcut, live highlights | Selection adapter type-checked for x86-64 MSVC. Native installer, focus behavior and app compatibility need a Windows run. Start with Notepad, then Teams and Outlook. |
-| Linux | Browser extension, with native selection capture pending | Linux runtime verification is pending. |
+| Windows | UI Automation TextPattern, global shortcut, live highlights | Built the x64 NSIS installer on Windows. Desktop interaction still needs a Windows test. |
+| Ubuntu 24.04 | Chrome or Edge extension | Installed the amd64 and arm64 packages and checked linked libraries. The arm64 app opened on an Ubuntu virtual display. |
 
 The Swift build still provides screenshot context, double-Fn toggling, model discovery and its existing observation lifecycle. These are later migration items. The packaged Tauri preview has a local development signature and is intended for testing on this Mac.
 

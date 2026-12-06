@@ -13,55 +13,56 @@ Glance explains highlighted text in a floating desktop card. Select a passage in
 - **Adjustable card.** Move and resize the card, or change its background and opacity. Text color adapts for contrast.
 - **Optional tools.** Set per-app capture rules, get suggested next actions, compare two highlights, or save and recall related notes in an Obsidian vault. Each feature has a switch in Settings.
 
-## Install from source
+## Download Glance Desktop
 
-Install Git, Node.js 22.12 or later, and Rust 1.93 or later. Clone the repository, then run the commands for your platform from the `glance` directory.
+Open the latest successful [desktop build](https://github.com/kpratihast/glance/actions/workflows/desktop.yml), sign in to GitHub, and download the artifact for your machine. Extract the outer ZIP first. Each package includes the Chrome and Edge extension.
+
+| Platform | Package | Install |
+| --- | --- | --- |
+| Ubuntu 24.04, Intel or AMD | `glance-ubuntu-amd64.deb` | Use APT as shown below. |
+| Ubuntu 24.04, ARM64 | `glance-ubuntu-arm64.deb` | Use APT as shown below. |
+| Windows x64 | `glance-windows-x64-setup.exe` | Run the installer. It downloads WebView2 if needed. |
+| macOS 14+, Apple Silicon or Intel | `glance-macos-universal.zip` | Extract the app, move it to Applications, and open it. |
+
+These preview builds use an ad hoc signature on macOS and an unsigned installer on Windows. macOS Gatekeeper or Windows SmartScreen may flag the download.
+
+### Ubuntu installation
+
+Run the following in the folder containing the extracted `.deb`. The command selects the package for your CPU. APT installs missing runtime libraries, including WebKitGTK 4.1, GTK 3, Ayatana AppIndicator, D-Bus, libxdo, XDG utilities, and CA certificates. The package recommends GNOME Keyring for saving API keys.
+
+```bash
+sudo apt update
+sudo apt install "./glance-ubuntu-$(dpkg --print-architecture).deb"
+glance-desktop
+```
+
+On Ubuntu, turn on **Settings → Browser highlights** and pair the included Chrome or Edge extension. Select text on a web page, right-click it, and choose **Explain with Glance**. [Browser pairing guide](desktop/README.md#browser-pairing)
+
+## Build from source
+
+Install Git to clone the repository, or extract the source ZIP. Run the setup command for your platform from the project root. The scripts check for missing tools, install dependencies, and use the project's npm and Cargo lockfiles.
 
 ```sh
 git clone https://github.com/kpratihast/glance.git
 cd glance
 ```
 
-### Ubuntu 24.04 LTS
+| Platform | Run from source | Build an installer |
+| --- | --- | --- |
+| Ubuntu 24.04 | `./scripts/setup-ubuntu.sh --dev` | `./scripts/setup-ubuntu.sh --build` |
+| Windows x64, PowerShell | `.\scripts\setup-windows.ps1` | `.\scripts\setup-windows.ps1 -Build` |
+| macOS 14+ | `./scripts/setup-macos.sh` | The same command builds and opens the locally signed app. |
 
-Run these commands in a terminal in your desktop session. The packages provide the compiler, WebKitGTK, system tray, and D-Bus libraries used by Glance. [Tauri Linux prerequisites](https://v2.tauri.app/start/prerequisites/#linux)
+Run `./scripts/setup-ubuntu.sh` without arguments to prepare and verify Ubuntu dependencies on their own. Ubuntu and Windows installers appear under `desktop/src-tauri/target/release/bundle/`. The macOS script installs to `build/Glance Desktop.app`. Quit the existing copy before rebuilding.
 
-```bash
-sudo apt update
-sudo apt install build-essential pkg-config curl wget file libssl-dev \
-  libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev \
-  librsvg2-dev libdbus-1-dev
-cd desktop
-npm ci
-npm run tauri -- dev
-```
+### Dependencies
 
-On Ubuntu, enable **Browser highlights** in Settings, pair the Chrome or Edge extension, then select text on a web page and right-click **Explain with Glance**. [Browser pairing guide](desktop/README.md#browser-pairing)
+- **All source builds** use Node.js 22.12+ with npm and Rust 1.93+ with Cargo. The Ubuntu and macOS scripts fetch a checksum-verified Node.js 24 archive and use rustup when the installed toolchains are missing or too old. JavaScript and Rust dependencies are pinned in [package-lock.json](desktop/package-lock.json) and [Cargo.lock](desktop/src-tauri/Cargo.lock).
+- **Ubuntu** uses APT and sudo. The setup script checks `git`, `ca-certificates`, `curl`, `wget`, `file`, `xz-utils`, `build-essential`, `pkg-config`, `libssl-dev`, `libgtk-3-dev`, `libwebkit2gtk-4.1-dev`, `libxdo-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `libdbus-1-dev`, `xdg-utils`, and `gnome-keyring`. Saving API keys requires an unlocked Secret Service in your desktop session.
+- **Windows** uses WinGet from Microsoft App Installer to install missing Node.js, Rustup, Visual Studio C++ Build Tools with the Windows SDK, and the Edge WebView2 Runtime. Rust uses the x64 MSVC toolchain.
+- **macOS** uses Xcode Command Line Tools, including Clang, the macOS SDK, and Git. If the tools are missing, complete the Apple installer and rerun the script. The build uses a local signing identity stored under `.local-signing/`.
 
-### Windows
-
-Install the Microsoft C++ Build Tools with the **Desktop development with C++** workload, the Rust MSVC toolchain, and the Microsoft Edge WebView2 Runtime. Run the following in PowerShell. [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/#windows)
-
-```powershell
-cd desktop
-npm.cmd ci
-npm.cmd run tauri -- dev
-```
-
-Turn on **Live highlights** and select text in an app that exposes its selection through Windows UI Automation.
-
-### macOS 14 or later
-
-Install the Xcode Command Line Tools. To build and launch the locally signed app, quit any running copy of Glance Desktop and run the following commands.
-
-```sh
-npm --prefix desktop ci
-./scripts/setup-local-signing.sh
-./scripts/build-desktop-macos.sh
-open "build/Glance Desktop.app"
-```
-
-The signing setup runs once per checkout. See the [desktop guide](desktop/README.md#build-on-your-platform) for development mode on macOS and packaging on Windows or Linux.
+See the [desktop guide](desktop/README.md#build-on-your-platform) and [Tauri platform prerequisites](https://v2.tauri.app/start/prerequisites/) for manual setup.
 
 ## First use
 
