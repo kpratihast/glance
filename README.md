@@ -6,6 +6,8 @@ Glance explains highlighted text in a floating desktop card. Select a passage in
 
 *The demo uses a sample release note and scripted replies in the Glance interface.*
 
+See the [requirements and design decisions](knowledge/index.md) for platform limits and the differences between the published preview and the current source. The [test plans](knowledge/test-plans/index.md) include a smoke test, regression cases and a run report template. Open `knowledge/viz.html` locally to explore the interactive graph offline.
+
 ## Features
 
 - **Live highlights.** Get an explanation when you select text in a supported app on macOS or Windows. Use the included Chrome or Edge extension for web pages.
