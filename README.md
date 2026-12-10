@@ -70,4 +70,4 @@ See the [desktop guide](desktop/README.md#build-on-your-platform) and [Tauri pla
 2. On macOS, grant Accessibility access to **Glance Desktop**. On macOS or Windows, turn on **Live highlights**, switch to a supported app, and select some text. To use the browser extension, enable **Browser highlights** and follow the [pairing steps](desktop/README.md#browser-pairing).
 3. Open **Ask a follow-up** after the explanation appears to continue the conversation.
 
-Glance sends the selected passage and follow-up context to the configured provider. It stores API keys in the system credential store. The original Swift macOS prototype is in [Sources](Sources/).
+Glance sends the selected passage and follow-up context to the configured provider. It stores API keys in the system credential store.

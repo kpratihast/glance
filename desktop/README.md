@@ -61,7 +61,7 @@ open "build/Glance Desktop.app"
 | Windows | UI Automation TextPattern, global shortcut, live highlights | Built the x64 NSIS installer on Windows. Desktop interaction still needs a Windows test. |
 | Ubuntu 24.04 | Chrome or Edge extension | Installed the amd64 and arm64 packages and checked linked libraries. The arm64 app opened on an Ubuntu virtual display. |
 
-The Swift build still provides screenshot context, double-Fn toggling, model discovery and its existing observation lifecycle. These are later migration items. The packaged Tauri preview has a local development signature and is intended for testing on this Mac.
+The packaged macOS preview has a local development signature.
 
 From `desktop`, run the frontend checks and Rust tests with:
 
