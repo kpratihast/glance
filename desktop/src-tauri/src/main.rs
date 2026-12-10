@@ -103,17 +103,37 @@ async fn capture(
     .map_err(|_| "Selection could not be read.")?
 }
 
-#[derive(Serialize)]
+#[cfg(any(test, target_os = "macos"))]
+fn temporary_launch(exe: &std::path::Path, downloads: Option<&std::path::Path>) -> bool {
+    downloads.is_some_and(|dir| exe.starts_with(dir))
+        || exe
+            .components()
+            .any(|part| part.as_os_str() == "AppTranslocation")
+}
+
+#[tauri::command]
+fn check_access() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        extern "C" {
+            fn glance_has_access() -> i32;
+        }
+        unsafe { glance_has_access() != 0 }
+    }
+    #[cfg(not(target_os = "macos"))]
+    false
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
 struct Platform {
+    temporary_launch: bool,
     os: &'static str,
     shortcut: bool,
 }
 #[tauri::command]
 fn platform(state: State<'_, Platform>) -> Platform {
-    Platform {
-        os: state.os,
-        shortcut: state.shortcut,
-    }
+    state.inner().clone()
 }
 
 #[tauri::command]
@@ -185,6 +205,12 @@ fn main() {
                 && app.handle().plugin(plugin).is_ok()
                 && app.global_shortcut().register("Ctrl+Alt+Shift+G").is_ok();
             app.manage(Platform {
+                #[cfg(target_os = "macos")]
+                temporary_launch: std::env::current_exe().is_ok_and(|exe| {
+                    temporary_launch(&exe, app.path().download_dir().ok().as_deref())
+                }),
+                #[cfg(not(target_os = "macos"))]
+                temporary_launch: false,
                 os: std::env::consts::OS,
                 shortcut,
             });
@@ -200,9 +226,39 @@ fn main() {
             vault::save_note,
             vault::open_note,
             selection_text,
+            check_access,
             request_access,
             platform
         ])
         .run(tauri::generate_context!())
         .expect("Could not start Glance Desktop");
+}
+
+#[cfg(test)]
+mod installation_tests {
+    use super::temporary_launch;
+    use std::path::Path;
+
+    #[test]
+    fn recognizes_downloads_and_translocation_without_matching_similar_names() {
+        let downloads = Some(Path::new("/Users/me/Downloads"));
+        for path in [
+            "/Users/me/Downloads/Glance Desktop.app/Contents/MacOS/glance-desktop",
+            "/Users/me/Downloads/extracted/Glance.app",
+        ] {
+            assert!(temporary_launch(Path::new(path), downloads));
+        }
+        assert!(temporary_launch(
+            Path::new("/private/var/folders/tmp/AppTranslocation/uuid/d/Glance.app"),
+            None
+        ));
+        for path in [
+            "/Applications/Glance Desktop.app",
+            "/Users/me/Applications/Glance Desktop.app",
+            "/Users/me/Downloads-old/Glance.app",
+            "/project/target/debug/glance-desktop",
+        ] {
+            assert!(!temporary_launch(Path::new(path), downloads));
+        }
+    }
 }

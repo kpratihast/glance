@@ -60,11 +60,19 @@ let candidate = "",
   observing = false,
   sampling = false,
   epoch = 0;
+let mac = false;
+let waiting = false;
+let checking = false;
+let accessVersion = 0;
+
 function readyStatus() {
+  if (waiting) return "Waiting for permission";
   return observing ? "Watching highlights" : "Paused";
 }
 
 function updateHint() {
+  el("waitingNotice").hidden = !waiting;
+  el("hint").hidden = waiting || !el("result").hidden;
   el("hint").textContent = observing
     ? "Select text in another app to see an insight here."
     : "Turn on Live highlights, then select text in another app.";
@@ -147,7 +155,7 @@ function reset() {
   el("insight").textContent = "";
   el("excerpt").textContent = "";
   el("result").hidden = true;
-  el("hint").hidden = false;
+  updateHint();
   controls();
   status(readyStatus());
 }
@@ -370,11 +378,9 @@ el("stop").onclick = () => {
   status("Stopped");
 };
 el("hide").onclick = () => {
-  observing = false;
-  input("observe").checked = false;
+  cancelObservation();
   epoch++;
   interrupt();
-  updateHint();
   status(readyStatus());
   void win.hide();
 };
@@ -402,6 +408,7 @@ function settings(open: boolean) {
       interrupt();
       status("Stopped");
     }
+    if (mac) void checkAccess();
     editFeatures(features, origin);
     input("baseUrl").value = prefs.baseUrl;
     input("model").value = prefs.model;
@@ -470,9 +477,7 @@ el("settingsForm").onsubmit = async (e) => {
     if (key) keyed.add(baseUrl);
     else if (removeKey) keyed.delete(baseUrl);
     if (baseUrl !== prefs.baseUrl || model !== prefs.model) {
-      observing = false;
-      input("observe").checked = false;
-      updateHint();
+      cancelObservation();
       clearPin();
       reset();
     }
@@ -492,18 +497,88 @@ el("settingsForm").onsubmit = async (e) => {
     submit.disabled = false;
   }
 };
-el("access").onclick = () => {
-  void invoke("request_access");
+function cancelObservation() {
+  accessVersion++;
+  checking = false;
+  el<HTMLButtonElement>("checkAccess").disabled = false;
+  observing = waiting = false;
+  input("observe").checked = false;
+  updateHint();
+}
+
+function renderAccess(granted: boolean) {
+  const warning = el("installWarning");
+  const help = granted
+    ? "Access granted for this copy of Glance Desktop."
+    : "In System Settings → Privacy & Security, enable Glance Desktop under Device Control and Data Access or Accessibility. If already enabled, remove it and add the copy in Applications again.";
+  el("permissionStatus").textContent = warning.hidden
+    ? help
+    : warning.textContent!.trim() + " " + help;
+  el("access").hidden = granted || !warning.hidden;
+}
+
+// A permission check never reads a selection or starts a paused session.
+async function checkAccess() {
+  const version = ++accessVersion;
+  checking = true;
+  el<HTMLButtonElement>("checkAccess").disabled = true;
+  try {
+    const granted = await invoke<boolean>("check_access");
+    if (version !== accessVersion) return;
+    renderAccess(granted);
+    if (!input("observe").checked) return;
+    const wasWaiting = waiting;
+    waiting = !granted;
+    observing = granted;
+    if (waiting || wasWaiting) {
+      candidate = consumed = "";
+      updateHint();
+      if (!active) status(readyStatus());
+      if (granted && !document.hasFocus() && el("settings").hidden) void poll();
+    }
+  } catch (error) {
+    if (version !== accessVersion) return;
+    el("permissionStatus").textContent = String(error);
+    if (waiting) {
+      cancelObservation();
+      status("Permission check failed. Try again in Settings.");
+    }
+  } finally {
+    if (version === accessVersion) {
+      checking = false;
+      el<HTMLButtonElement>("checkAccess").disabled = false;
+    }
+  }
+}
+
+el("reviewAccess").onclick = () => {
+  settings(true);
+  el("macPermissions").parentElement!.scrollTop = 0;
+};
+el("checkAccess").onclick = () => void checkAccess();
+el("access").onclick = async () => {
+  try {
+    await invoke("request_access");
+    await checkAccess();
+  } catch (error) {
+    el("permissionStatus").textContent = String(error);
+  }
 };
 input("observe").onchange = () => {
-  observing = input("observe").checked;
-  candidate = "";
-  consumed = "";
+  candidate = consumed = "";
   epoch++;
-  if (!observing) interrupt();
+  if (!input("observe").checked) {
+    cancelObservation();
+    interrupt();
+    status(readyStatus());
+    return;
+  }
+  waiting = mac;
+  observing = !mac;
   updateHint();
-  status(readyStatus());
-  if (observing) void poll();
+  status(mac ? "Checking access…" : readyStatus());
+  if (mac) void checkAccess();
+  else void poll();
 };
 async function poll() {
   if (!featuresReady || sampling || !observing || !el("settings").hidden)
@@ -512,7 +587,8 @@ async function poll() {
   const check = epoch;
   try {
     const item = await invoke<Highlight | null>("selection_text");
-    if (check !== epoch || document.hasFocus()) return;
+    if (check !== epoch) return;
+    if (document.hasFocus()) return;
     const selected = item?.text.trim() || "";
     if (!item || selected.length < 3) {
       candidate = "";
@@ -530,10 +606,20 @@ async function poll() {
     }
   } catch (e) {
     if (check !== epoch) return;
-    observing = false;
-    input("observe").checked = false;
-    updateHint();
-    status(String(e));
+    // Distinguish revoked access from unrelated capture failures without
+    // depending on the wording of native errors.
+    const denied = mac && !(await invoke<boolean>("check_access").catch(() => true));
+    if (check !== epoch) return;
+    if (denied) {
+      observing = false;
+      waiting = true;
+      renderAccess(false);
+      updateHint();
+      status(readyStatus());
+    } else {
+      cancelObservation();
+      status(String(e));
+    }
   } finally {
     sampling = false;
   }
@@ -584,8 +670,20 @@ async function init() {
   if (issues.length) status(issues.join(" "));
   featuresReady = true;
   controls();
-  const platform = await invoke<{ os: string; shortcut: boolean }>("platform");
-  el("access").hidden = platform.os !== "macos";
+  const platform = await invoke<{
+    os: string;
+    shortcut: boolean;
+    temporaryLaunch: boolean;
+  }>("platform");
+  mac = platform.os === "macos";
+  el("macPermissions").hidden = !mac;
+  el("installWarning").hidden = !mac || !platform.temporaryLaunch;
+  if (mac) {
+    window.setInterval(() => {
+      if (waiting && !checking) void checkAccess();
+    }, 2000);
+  }
+  input("observe").disabled = false;
   el("observeLabel").hidden = !["macos", "windows"].includes(platform.os);
   if (el("observeLabel").hidden) {
     status(features.browser ? "Ready" : "Unavailable");

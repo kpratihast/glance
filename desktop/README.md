@@ -5,11 +5,17 @@ Glance Desktop uses a TypeScript card and a Rust Chat Completions client across 
 ## First use
 
 1. Open the gear menu. The default provider uses the existing MLX server at `http://127.0.0.1:8000/v1` with model `default_model`. You can also enter an OpenAI-compatible HTTPS base URL, model ID and optional key.
-2. On macOS, grant Accessibility to **Glance Desktop** using the button in settings. Turn on **Live highlights**, switch to an app that exposes its selection, and highlight at least three characters. Hold the selection steady until the insight starts streaming. Each new highlight gets its own insight.
+2. On macOS, move **Glance Desktop** to Applications in Finder before opening it. Choose **Settings → Check Permissions**. If access is missing, click **Request access** and enable the app in **System Settings → Privacy & Security → Device Control and Data Access** (called **Accessibility** on some versions). Turn on **Live highlights**, switch to an app that exposes its selection, and highlight at least three characters. Hold the selection steady until the insight starts streaming. Each new highlight gets its own insight.
 3. Switch between **Direct**, **Medium** and **High** to regenerate the explanation for the current highlight. Expand **Ask a follow-up** below the detail buttons to type a question. Questions and streaming replies appear beneath the insight in the main reading area and remain visible when you close the composer. The thread stays with the highlight across detail changes. A new highlight or **Clear** resets the thread. **Stop** interrupts generation. **Clear** dismisses the current result and leaves live observation on. For a single highlight, press **Ctrl + Alt + Shift + G** in the source app (Alt is Option on Mac).
 4. Drag the header to move the card or the bottom-right grip to resize it. Appearance settings preview the background color, opacity and matching text palette. At low opacity, the reading area and controls gain a contrasting backing. The composer animation respects the operating system’s reduced-motion setting. **×** hides the card and pauses observation. Use **Show Glance** in the tray to reopen it.
 
 For each follow-up, Glance includes the highlight, the displayed explanation and up to six completed exchanges. It sends these to the configured provider and stores API keys in the system credential store per provider URL.
+
+### If Live highlights is waiting for permission
+
+Glance checks the running copy of the app. If macOS already shows the switch enabled but Glance reports missing access, remove the old entry with **−** and use **+** to add `/Applications/Glance Desktop.app` again. If you launched from Downloads, quit first and move the app in Finder. Reopen it from Applications.
+
+When Live highlights is on and waiting, Glance checks permission every two seconds without reading selections or repeating the system prompt. Close Glance settings after granting access. Highlight a line in TextEdit to verify capture. Turning the switch off or hiding the card cancels retries. **Check Permissions** by itself leaves a paused session paused.
 
 ## Optional productivity features
 

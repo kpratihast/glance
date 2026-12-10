@@ -40,6 +40,8 @@ char *glance_selection(int pid, int *status) {
 
 void glance_free(char *text) { free(text); }
 
+int glance_has_access(void) { return AXIsProcessTrusted() ? 1 : 0; }
+
 void glance_request_access(void) {
     AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef)@{(__bridge NSString *)kAXTrustedCheckOptionPrompt: @YES});
 }

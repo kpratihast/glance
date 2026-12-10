@@ -34,7 +34,7 @@
         <div class="toolbar">
           <span id="status" role="status">Paused</span
           ><label id="observeLabel"
-            ><input type="checkbox" id="observe" />Live highlights</label
+            ><input type="checkbox" id="observe" disabled />Live highlights</label
           >
         </div>
         <div
@@ -44,6 +44,14 @@
           aria-label="Highlight and conversation"
           tabindex="0"
         >
+          <p id="installWarning" class="notice" hidden role="status">
+            Quit Glance, move Glance Desktop from Downloads to Applications
+            in Finder, then reopen it there before granting access.
+          </p>
+          <div id="waitingNotice" class="notice" hidden>
+            <p>Live highlights will start when macOS grants access and you close Glance settings. Turn the switch off to cancel.</p>
+            <button id="reviewAccess" type="button">Review permissions</button>
+          </div>
           <p id="hint">
             Turn on Live highlights, then select text in another app.
           </p>
@@ -132,6 +140,12 @@
       <section id="settings" hidden>
         <form id="settingsForm">
           <div class="settings-fields">
+            <section id="macPermissions" hidden>
+              <h1>Live highlights on macOS</h1>
+              <small id="permissionStatus" role="status"></small>
+              <button id="checkAccess" type="button">Check Permissions</button>
+              <button id="access" type="button" hidden>Request access…</button>
+            </section>
             <h1>Card appearance</h1>
             <label class="palette-control"
               >Background color<input type="color" id="color" /></label
@@ -221,9 +235,6 @@
               conversation. Keys are saved in your system credential
               store.</small
             >
-            <button id="access" type="button" hidden>
-              Enable macOS Accessibility…
-            </button>
           </div>
           <footer class="settings-actions">
             <p id="settingsError" role="alert"></p>

@@ -35,7 +35,7 @@ const result = await build({
 const code = result[0].output.find((asset) => asset.type === "chunk").code;
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
-async function fixture(t, stored) {
+async function fixture(t, stored, platform = {}) {
   const dom = new JSDOM(html, {
     url: "http://localhost",
     runScripts: "outside-only",
@@ -45,6 +45,15 @@ async function fixture(t, stored) {
     calls = [],
     handlers = new Map(),
     notes = [];
+  const timers = new Map();
+  w.setInterval = (fn, ms) => {
+    timers.set(ms, fn);
+    return ms;
+  };
+  const tick = async (ms) => {
+    timers.get(ms)();
+    await flush();
+  };
   if (stored) w.localStorage.setItem("features", JSON.stringify(stored));
   w.host = {
     listen(name, callback) {
@@ -57,7 +66,14 @@ async function fixture(t, stored) {
         case "stop":
           return;
         case "platform":
-          return { os: "macos", shortcut: true };
+          return { os: "macos", shortcut: true, ...platform };
+        case "check_access":
+          return w.granted ?? true;
+        case "request_access":
+          return;
+        case "selection_text":
+          if (!w.granted) throw "macOS denied access";
+          return { app: "TextEdit", text: "Synthetic highlight" };
         case "configure":
           return args.baseUrl;
         case "generate":
@@ -96,8 +112,90 @@ async function fixture(t, stored) {
     await flush();
     assert.equal(el("settingsError").textContent, "");
   };
-  return { w, el, last, select, settings, receive, calls, notes };
+  return { w, el, last, select, settings, receive, calls, notes, tick };
 }
+
+test("denial waits without capturing, then a grant resumes automatic highlights", async (t) => {
+  const { w, el, tick, calls } = await fixture(t);
+  w.document.hasFocus = () => true;
+  w.granted = false;
+  el("observe").click();
+  assert.equal(el("status").textContent, "Checking access…");
+  await flush();
+  assert.equal(el("observe").checked, true);
+  assert.equal(el("status").textContent, "Waiting for permission");
+  w.document.hasFocus = () => false;
+  await tick(400);
+  await tick(2000);
+  assert.ok(!calls.some((c) => ["selection_text", "request_access"].includes(c.command)));
+  w.granted = true;
+  await tick(2000);
+  await tick(400);
+  assert.equal(el("status").textContent, "Watching highlights");
+  assert.equal(el("insight").textContent, "Synthetic explanation");
+  w.granted = false;
+  await tick(400);
+  assert.equal(el("status").textContent, "Waiting for permission");
+  assert.equal(el("observe").checked, true);
+  el("observe").click();
+  const count = calls.length;
+  await tick(2000);
+  assert.equal(calls.length, count);
+  assert.equal(el("status").textContent, "Paused");
+});
+
+test("Settings checks access without enabling observation or prompting", async (t) => {
+  const { w, el, calls } = await fixture(t);
+  w.granted = false;
+  el("settingsButton").click();
+  await flush();
+  assert.match(el("permissionStatus").textContent, /Device Control and Data Access/);
+  assert.equal(el("access").hidden, false);
+  w.granted = true;
+  el("checkAccess").click();
+  await flush();
+  assert.match(el("permissionStatus").textContent, /Access granted/);
+  assert.equal(el("access").hidden, true);
+  assert.equal(el("observe").checked, false);
+  assert.ok(!calls.some((c) => ["selection_text", "request_access"].includes(c.command)));
+});
+
+test("a late grant cannot restart a cancelled session", async (t) => {
+  const { w, el, tick } = await fixture(t);
+  let resolve;
+  w.host.invoke = () => new Promise((done) => { resolve = done; });
+  el("observe").click();
+  el("observe").click();
+  resolve(true);
+  await flush();
+  await tick(2000);
+  assert.equal(el("observe").checked, false);
+  assert.equal(el("status").textContent, "Paused");
+});
+
+test("a temporary launch advises moving before requesting access", async (t) => {
+  const { el, w } = await fixture(t, undefined, { temporaryLaunch: true });
+  w.granted = false;
+  assert.equal(el("installWarning").hidden, false);
+  el("observe").click();
+  await flush();
+  el("reviewAccess").click();
+  await flush();
+  assert.match(el("permissionStatus").textContent, /Downloads to Applications/);
+  assert.equal(el("access").hidden, true);
+});
+
+test("macOS permission controls stay hidden on Windows and Linux", async (t) => {
+  for (const os of ["windows", "linux"]) {
+    const { el, calls } = await fixture(t, undefined, { os });
+    el("settingsButton").click();
+    await flush();
+    assert.equal(el("macPermissions").hidden, true);
+    assert.equal(el("installWarning").hidden, true);
+    assert.equal(el("observeLabel").hidden, os === "linux");
+    assert.ok(!calls.some((c) => c.command === "check_access"));
+  }
+});
 
 test("switches start off, Save persists them independently and Cancel discards edits", async (t) => {
   const { el, last, select, settings, w } = await fixture(t);

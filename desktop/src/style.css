@@ -316,6 +316,21 @@ input[type="checkbox"]:checked::after {
 .scroll:focus-visible {
   outline-offset: -3px;
 }
+.notice {
+  padding: 10px 12px;
+  margin: 6px 0;
+  background: rgb(var(--accent) / 0.09);
+  border: 1px solid rgb(var(--accent) / 0.35);
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.notice p { margin: 0 0 8px; }
+#permissionStatus {
+  display: block;
+  margin: 0 0 10px;
+  line-height: 1.5;
+}
 #hint {
   margin: 8px 0;
   padding: 14px 16px;

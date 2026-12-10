@@ -10,6 +10,7 @@ pub fn read(
     }
     let mut status = 0;
     let mut pid = 0;
+    const DENIED: &str = "macOS denied access. Open Glance Settings and choose Check Permissions.";
     let name = unsafe { glance_front_app(&mut pid) };
     if name.is_null() {
         return Ok(None);
@@ -24,10 +25,7 @@ pub fn read(
     let ptr = unsafe { glance_selection(pid, &mut status) };
     if ptr.is_null() {
         return if status == 1 {
-            Err(
-                "Allow Glance Desktop in macOS Accessibility settings, then turn Live highlights on."
-                    .into(),
-            )
+            Err(DENIED.into())
         } else {
             Ok(Some(crate::features::Highlight {
                 app,
