@@ -2,9 +2,9 @@
 
 Glance explains highlighted text in a floating desktop card. Select a passage in another app to get a streaming explanation, then ask follow-up questions in the same card. Glance Desktop is built with Tauri 2, Rust, and TypeScript. It connects to an existing local model server or a hosted OpenAI-compatible provider.
 
-![Glance explains why a Raft candidate needs three votes in a five-server cluster. The reader switches to Medium, asks about a 2–2–1 split, and compares the majority rule with randomized election timeouts.](assets/glance-demo.gif)
+![A reader opens the Raft PDF, launches Glance, and zooms in on page 6. Highlighting the voting rule streams an explanation. The reader asks about a 2–2–1 split and compares the rule with randomized election timeouts.](assets/glance-demo.gif)
 
-*The demo uses scripted replies and a summary of section 5.2 of [In Search of an Understandable Consensus Algorithm](https://raft.github.io/raft.pdf#page=6) by Diego Ongaro and John Ousterhout. To try the comparison, enable **Pin and compare highlights** in Settings.*
+*This animated walkthrough pairs the original PDF pages with the Glance interface and scripted replies. Follow along in section 5.2 of Diego Ongaro and John Ousterhout’s [In Search of an Understandable Consensus Algorithm](https://raft.github.io/raft.pdf#page=6). To compare passages, enable **Pin and compare highlights** in Settings.*
 
 See the [requirements and design decisions](knowledge/index.md) for platform limits and the differences between the published preview and the current source. The [test plans](knowledge/test-plans/index.md) include a smoke test, regression cases and a run report template. Open `knowledge/viz.html` locally to explore the interactive graph offline.
 
