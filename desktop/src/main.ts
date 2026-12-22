@@ -61,11 +61,13 @@ let candidate = "",
   sampling = false,
   epoch = 0;
 let mac = false;
+let browserOnly = false;
 let waiting = false;
 let checking = false;
 let accessVersion = 0;
 
 function readyStatus() {
+  if (browserOnly) return features.browser ? "Ready" : "Unavailable";
   if (waiting) return "Waiting for permission";
   return observing ? "Watching highlights" : "Paused";
 }
@@ -73,6 +75,12 @@ function readyStatus() {
 function updateHint() {
   el("waitingNotice").hidden = !waiting;
   el("hint").hidden = waiting || !el("result").hidden;
+  if (browserOnly) {
+    el("hint").textContent = features.browser
+      ? "In Chrome or Edge, right-click selected text and choose Explain with Glance."
+      : "Enable Browser highlights in Settings and pair Chrome or Edge.";
+    return;
+  }
   el("hint").textContent = observing
     ? "Select text in another app to see an insight here."
     : "Turn on Live highlights, then select text in another app.";
@@ -445,14 +453,19 @@ el("settingsForm").onsubmit = async (e) => {
   }
   const submit = el<HTMLButtonElement>("saveSettings");
   if (submit.disabled) return;
+  const endpoint = input("baseUrl").value;
+  const color = input("color").value;
+  const opacity = +input("opacity").value;
   submit.disabled = true;
+  el("settingsForm").inert = true;
+  el<HTMLButtonElement>("settingsButton").disabled = true;
   try {
     const next = readFeatures();
     await invoke("set_features", { config: next });
     let baseUrl: string;
     try {
       baseUrl = await invoke<string>("configure", {
-        baseUrl: input("baseUrl").value,
+        baseUrl: endpoint,
         key: key || null,
         removeKey,
       });
@@ -462,7 +475,12 @@ el("settingsForm").onsubmit = async (e) => {
     }
     const vaultChanged =
       features.recall !== next.recall || features.vault !== next.vault;
+    const browserChanged = features.browser !== next.browser;
     features = next;
+    if (browserOnly && browserChanged) {
+      updateHint();
+      status(readyStatus());
+    }
     localStorage.setItem("features", JSON.stringify(features));
     if (!features.compare) clearPin();
     if (vaultChanged) {
@@ -477,6 +495,8 @@ el("settingsForm").onsubmit = async (e) => {
     if (key) keyed.add(baseUrl);
     else if (removeKey) keyed.delete(baseUrl);
     if (baseUrl !== prefs.baseUrl || model !== prefs.model) {
+      // A queued passage was selected for the old provider.
+      pendingBrowser = null;
       cancelObservation();
       clearPin();
       reset();
@@ -486,8 +506,8 @@ el("settingsForm").onsubmit = async (e) => {
       baseUrl,
       model,
       keyed: [...keyed],
-      color: input("color").value,
-      opacity: +input("opacity").value,
+      color,
+      opacity,
     };
     save();
     settings(false);
@@ -495,6 +515,8 @@ el("settingsForm").onsubmit = async (e) => {
     el("settingsError").textContent = String(err);
   } finally {
     submit.disabled = false;
+    el("settingsForm").inert = false;
+    el<HTMLButtonElement>("settingsButton").disabled = false;
   }
 };
 function cancelObservation() {
@@ -625,12 +647,13 @@ async function poll() {
   }
 }
 function acceptManual(item: Highlight) {
-  const source = item.app.split(" · ")[0].toLowerCase();
+  const app = item.app.split(" · ")[0];
   const rule = Object.entries(features.rules).find(
-    ([name]) => name.toLowerCase() === source,
+    ([name]) => name.toLowerCase() === app.toLowerCase(),
   );
   if (features.perApp && (rule?.[1] ?? features.defaultMode) === "off") return;
-  candidate = consumed = JSON.stringify([item.app, item.text.trim()]);
+  // Native polling reports the app name without the extension's hostname.
+  candidate = consumed = JSON.stringify([app, item.text.trim()]);
   showHighlight(item);
 }
 async function init() {
@@ -684,11 +707,11 @@ async function init() {
     }, 2000);
   }
   input("observe").disabled = false;
-  el("observeLabel").hidden = !["macos", "windows"].includes(platform.os);
-  if (el("observeLabel").hidden) {
-    status(features.browser ? "Ready" : "Unavailable");
-    el("hint").textContent =
-      "Use Browser highlights in Settings to explain a selection from Chrome or Edge.";
+  browserOnly = !["macos", "windows"].includes(platform.os);
+  el("observeLabel").hidden = browserOnly;
+  if (browserOnly) {
+    if (!issues.length) status(readyStatus());
+    updateHint();
     return;
   }
   if (platform.shortcut) {

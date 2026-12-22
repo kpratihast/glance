@@ -410,3 +410,174 @@ test("appearance preview, cancellation and saved palettes retain contrast across
     "#ffffff",
   );
 });
+
+test("a browser explanation survives live polling of the same Chrome selection", async (t) => {
+  const { w, calls, receive, tick, el } = await fixture(
+    t,
+    { browser: true },
+    { os: "windows" },
+  );
+  const invoke = w.host.invoke;
+  const text = "Checkout completion rose to 66%.";
+  let selection = { app: "Google Chrome", text };
+  w.host.invoke = async (cmd, args) =>
+    cmd === "selection_text" ? selection : invoke(cmd, args);
+  w.document.hasFocus = () => false;
+  el("observe").click();
+  await flush();
+  await receive("browser-highlight", {
+    app: "Google Chrome · fieldnotes.example",
+    text,
+  });
+  await tick(400);
+  await tick(400);
+  const count = () => calls.filter((c) => c.command === "generate").length;
+  assert.equal(count(), 1);
+  selection = null;
+  await tick(400);
+  selection = { app: "Google Chrome", text };
+  await tick(400);
+  await tick(400);
+  assert.equal(count(), 2);
+});
+
+test("late capture errors cannot disable a restarted live session", async (t) => {
+  const { w, el, tick } = await fixture(t);
+  const invoke = w.host.invoke;
+  const pending = Promise.withResolvers();
+  w.host.invoke = (cmd, args) =>
+    cmd === "selection_text" ? pending.promise : invoke(cmd, args);
+  w.document.hasFocus = () => false;
+  el("observe").click();
+  await flush();
+  el("observe").click();
+  el("observe").click();
+  await flush();
+  w.host.invoke = invoke;
+  w.granted = true;
+  pending.reject("Old read failed");
+  await flush();
+  assert.equal(el("observe").checked, true);
+  await tick(400);
+  await tick(400);
+  assert.equal(el("insight").textContent, "Synthetic explanation");
+});
+
+test("Linux keeps browser instructions after enabling, clearing and disabling", async (t) => {
+  const { settings, receive, el } = await fixture(t, undefined, {
+    os: "linux",
+  });
+  await settings((el) => el("browser").click());
+  assert.equal(el("status").textContent, "Ready");
+  await receive("browser-highlight", {
+    app: "Microsoft Edge · example.org",
+    text: "Some text",
+  });
+  el("clear").click();
+  assert.match(el("hint").textContent, /Explain with Glance/);
+  await settings((el) => el("browser").click());
+  assert.equal(el("status").textContent, "Unavailable");
+  assert.match(el("hint").textContent, /Browser highlights/);
+});
+
+test("provider save uses the endpoint entered at submission even if fields change", async (t) => {
+  const { el, last } = await fixture(t);
+  el("settingsButton").click();
+  el("baseUrl").value = "https://first.example/v1";
+  el("key").value = "dummy";
+  el("settingsForm").requestSubmit();
+  el("baseUrl").value = "https://second.example/v1";
+  await flush();
+  assert.equal(last("configure").baseUrl, "https://first.example/v1");
+});
+
+test("detail refresh, new highlights and Stop reject late streaming results", async (t) => {
+  const { w, el, select } = await fixture(t);
+  const invoke = w.host.invoke;
+  const requests = [];
+  w.host.invoke = (cmd, args) => {
+    if (cmd !== "generate") return invoke(cmd, args);
+    const pending = Promise.withResolvers();
+    requests.push({ ...args, ...pending });
+    return pending.promise;
+  };
+  await select("TextEdit", "First passage");
+  requests[0].output.onmessage("Direct");
+  w.document.querySelector('[data-detail="medium"]').click();
+  assert.equal(requests[1].prompt.source, "First passage");
+  assert.equal(requests[1].prompt.detail, "medium");
+  requests[1].output.onmessage("Medium");
+  requests[0].resolve("Old answer");
+  await flush();
+  assert.equal(el("insight").textContent, "Medium");
+  await select("TextEdit", "Second passage");
+  requests[2].output.onmessage("Second answer");
+  requests[1].output.onmessage("stale");
+  requests[1].resolve("First answer");
+  await flush();
+  el("stop").click();
+  requests[2].output.onmessage("more");
+  requests[2].resolve("Discarded");
+  await flush();
+  assert.equal(el("insight").textContent, "Second answer");
+  assert.equal(el("status").textContent, "Stopped");
+});
+
+test("browser selections queued in Settings never cross a provider switch", async (t) => {
+  const { el, receive, calls } = await fixture(t, { browser: true });
+  el("settingsButton").click();
+  await receive("browser-highlight", {
+    app: "Google Chrome · example.org",
+    text: "Local only",
+  });
+  el("baseUrl").value = "https://other.example/v1";
+  el("settingsForm").requestSubmit();
+  await flush();
+  assert.equal(el("settings").hidden, true);
+  assert.ok(!calls.some((c) => c.command === "generate"));
+});
+
+test("detail changes preserve only six recent turns and a new selection resets the chat", async (t) => {
+  const { w, el, select, last } = await fixture(t);
+  await select("TextEdit", "First passage");
+  el("chatToggle").click();
+  for (let i = 1; i <= 8; i++) {
+    if (i === 8) w.document.querySelector('[data-detail="high"]').click();
+    await flush();
+    el("question").value = "Question " + i;
+    el("question").dispatchEvent(new w.Event("input"));
+    el("send").click();
+    await flush();
+  }
+  const { detail, followUp } = last("generate").prompt;
+  assert.equal(detail, "high");
+  assert.deepEqual(
+    Array.from(followUp.history, (turn) => turn.question),
+    [2, 3, 4, 5, 6, 7].map((i) => "Question " + i),
+  );
+  el("question").value = "Unsent";
+  await select("Preview", "Second passage");
+  assert.equal(el("question").value, "");
+  assert.equal(el("thread").textContent, "");
+  assert.equal(last("generate").prompt.followUp, undefined);
+});
+
+test("failed provider setup restores previous features and allows retry", async (t) => {
+  const { w, el, last } = await fixture(t);
+  const invoke = w.host.invoke;
+  w.host.invoke = (cmd, args) =>
+    cmd === "configure" ? Promise.reject("Save failed") : invoke(cmd, args);
+  el("settingsButton").click();
+  el("compare").click();
+  el("settingsForm").requestSubmit();
+  await flush();
+  assert.equal(last("set_features").config.compare, false);
+  assert.equal(el("settingsError").textContent, "Save failed");
+  assert.equal(el("settingsForm").inert, false);
+  assert.equal(el("settingsButton").disabled, false);
+  w.host.invoke = invoke;
+  el("settingsForm").requestSubmit();
+  await flush();
+  assert.equal(last("set_features").config.compare, true);
+  assert.equal(el("settings").hidden, true);
+});

@@ -200,6 +200,7 @@ async fn consume<E>(
 ) -> Result<(), String> {
     futures_util::pin_mut!(events);
     let mut length = 0;
+    let mut has_text = false;
     let mut finished = false;
     while let Some(event) = events.next().await {
         let event = event.map_err(|_| "The provider stream was interrupted.")?;
@@ -209,11 +210,12 @@ async fn consume<E>(
         }
         let chunk: Value = serde_json::from_str(&event.data)
             .map_err(|_| "The provider sent an invalid stream event.")?;
-        if chunk.get("error").is_some() {
+        if !chunk["error"].is_null() {
             return Err("The provider reported a generation error.".into());
         }
         let choice = &chunk["choices"][0];
         if let Some(delta) = choice["delta"]["content"].as_str() {
+            has_text |= !delta.trim().is_empty();
             length += delta.chars().count();
             if length > 8000 {
                 return Err("The response reached the card's size limit.".into());
@@ -230,7 +232,7 @@ async fn consume<E>(
             break;
         }
     }
-    if !finished || length == 0 {
+    if !finished || !has_text {
         return Err("The stream ended without a complete text reply.".into());
     }
     Ok(())
@@ -239,6 +241,40 @@ async fn consume<E>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test]
+    async fn rejects_invalid_empty_and_truncated_replies() {
+        for data in [
+            "invalid".to_string(),
+            json!({"choices":[{"delta":{"content":"  "}}]}).to_string(),
+            json!({"choices":[{"delta":{"content":"partial"},"finish_reason":"length"}]})
+                .to_string(),
+            json!({"choices":[{"delta":{"content":"x".repeat(8001)}}]}).to_string(),
+            json!({"error":{"message":"failed"}}).to_string(),
+        ] {
+            let event = format!("data: {data}\n\ndata: [DONE]\n\n");
+            let chunks = [Ok::<_, std::io::Error>(event.as_bytes())];
+            assert!(
+                consume(futures_util::stream::iter(chunks).eventsource(), |_| Ok(()))
+                    .await
+                    .is_err()
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn nullable_error_metadata_and_split_unicode_preserve_text() {
+        let event = "data: {\"error\":null,\"choices\":[{\"delta\":{\"content\":\"こんにちは\"},\"finish_reason\":\"stop\"}]}\n\n";
+        let chunks = event.as_bytes().chunks(2).map(Ok::<_, std::io::Error>);
+        let mut text = String::new();
+        consume(futures_util::stream::iter(chunks).eventsource(), |s| {
+            text.push_str(s);
+            Ok(())
+        })
+        .await
+        .unwrap();
+        assert_eq!(text, "こんにちは");
+    }
+
     #[test]
     fn isolates_provider_keys_and_rejects_unsafe_urls() {
         assert_eq!(

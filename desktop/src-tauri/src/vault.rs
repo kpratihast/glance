@@ -83,14 +83,15 @@ fn quoted(text: &str) -> String {
 }
 
 fn section(body: &str, heading: &str) -> String {
-    body.split_once(&format!("\n## {heading}\n"))
-        .map_or_else(String::new, |(_, rest)| {
-            rest.trim_start_matches('\n')
-                .lines()
-                .map_while(|l| l.strip_prefix("> "))
-                .collect::<Vec<_>>()
-                .join("\n")
-        })
+    let mut lines = body.lines();
+    if !lines.any(|line| line.strip_prefix("## ") == Some(heading)) {
+        return String::new();
+    }
+    lines
+        .skip_while(|line| line.is_empty())
+        .map_while(|line| line.strip_prefix("> "))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 fn valid_note(id: &str) -> bool {
@@ -244,6 +245,13 @@ pub fn open_note(app: AppHandle, id: String) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn reads_sections_after_windows_line_ending_conversion() {
+        let note =
+            "# Title\r\n\r\n## Highlight\r\n\r\n> One\r\n> Two\r\n\r\n## Outcome\r\n\r\n> Done\r\n";
+        assert_eq!(section(note, "Highlight"), "One\nTwo");
+        assert_eq!(section(note, "Outcome"), "Done");
+    }
     #[test]
     fn saves_outcomes_recalls_related_notes_and_links_them() {
         let dir = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
